@@ -213,6 +213,31 @@ test("exact batch-4 workflow is approved by the same autonomous gate", async () 
   });
 });
 
+test("batch-parameterized workflow for batches 5-20 is approved by the same autonomous gate", async () => {
+  const payload = makeEvent();
+  await withFetch(successMock(payload, pendingDeployments(), {
+    path: ".github/workflows/collect-r11-public-evidence-batch.yml@refs/heads/main"
+  }), async () => {
+    const r = await worker.fetch(request(payload, { delivery: "delivery-generic-batch-workflow" }), env);
+    const body = await r.json();
+    assert.equal(r.status, 200);
+    assert.equal(body.decision, "approved");
+    assert.equal(body.policy, "r11-autonomous-v3");
+  });
+});
+
+test("look-alike batch workflow path is actively rejected", async () => {
+  const payload = makeEvent();
+  await withFetch(successMock(payload, pendingDeployments(), {
+    path: ".github/workflows/collect-r11-public-evidence-batch5.yml@refs/heads/main"
+  }), async () => {
+    const r = await worker.fetch(request(payload, { delivery: "delivery-lookalike-batch-workflow" }), env);
+    const body = await r.json();
+    assert.equal(body.decision, "rejected");
+    assert.equal(body.reason, "live_workflow_invalid");
+  });
+});
+
 test("wrong live workflow is actively rejected", async () => {
   const payload = makeEvent();
   await withFetch(successMock(payload, pendingDeployments(), {
