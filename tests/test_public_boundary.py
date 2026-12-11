@@ -29,8 +29,8 @@ class PublicBoundaryTests(unittest.TestCase):
 
     def test_batch_four_contract_candidate_is_exact_and_non_authorizing(self) -> None:
         scope = json.loads((ROOT / "config/r11_batch_004.json").read_text(encoding="utf-8"))
-        acquisition = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-004-R2.json").read_text(encoding="utf-8"))
-        collector = json.loads((ROOT / "contracts/PPI-PUBLIC-COLLECTOR-004-R2.json").read_text(encoding="utf-8"))
+        acquisition = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-004-R3.json").read_text(encoding="utf-8"))
+        collector = json.loads((ROOT / "contracts/PPI-PUBLIC-COLLECTOR-004-R3.json").read_text(encoding="utf-8"))
         licensing = json.loads((ROOT / "config/provider_licensing_dispositions_batch4.json").read_text(encoding="utf-8"))
 
         expected = ["AAPL","MU","NVDA","AMD","AVGO","INTC","TSM","ARM","QCOM","MRVL","GFS","TXN","STM","ON","NXPI","MCHP"]

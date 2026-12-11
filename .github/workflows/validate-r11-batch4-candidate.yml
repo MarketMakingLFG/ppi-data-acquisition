@@ -7,6 +7,8 @@ on:
       - 'contracts/PPI-PUBLIC-COLLECTOR-004-R1.json'
       - 'contracts/PPI-R11-PUBLIC-ACQUISITION-004-R2.json'
       - 'contracts/PPI-PUBLIC-COLLECTOR-004-R2.json'
+      - 'contracts/PPI-R11-PUBLIC-ACQUISITION-004-R3.json'
+      - 'contracts/PPI-PUBLIC-COLLECTOR-004-R3.json'
       - 'src/collect_raw_provider_evidence.py'
       - 'src/scan_job_log_batch4.py'
       - 'tests/test_public_boundary.py'
