@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "contract_id": "PPI-R11-PUBLIC-ACQUISITION-004-R1",
+  "contract_id": "PPI-R11-PUBLIC-ACQUISITION-004-R2",
   "status": "frozen",
   "public_repository": "MarketMakingLFG/ppi-data-acquisition",
   "public_raw_artifact_policy": "public_storage_prohibited",
@@ -16,8 +16,9 @@
       "public_retention": "hash_and_metadata_only"
     },
     {
-      "provider": "alpha_vantage",
-      "operation": "NEWS_SENTIMENT",
+      "provider": "massive",
+      "operation": "ticker_news",
+      "plan": "stocks_basic_free",
       "maximum_batch_requests": 16,
       "disposition": "private_repository_handoff",
       "public_retention": "hash_and_metadata_only"

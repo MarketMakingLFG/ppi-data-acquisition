@@ -13,9 +13,12 @@ import collect_raw_provider_evidence as collector
 
 PUBLIC_REPOSITORY = "MarketMakingLFG/ppi-data-acquisition"
 PUBLIC_REPOSITORY_ID = 1312286476
-PUBLIC_CONTRACT_ID = "PPI-R11-PUBLIC-ACQUISITION-004-R1"
-PRIVATE_CONTRACT_ID = "PPI-R11-BATCH-EVIDENCE-004-R1"
-COLLECTOR_RELEASE_ID = "PPI-PUBLIC-COLLECTOR-004-R1"
+PUBLIC_CONTRACT_ID = "PPI-R11-PUBLIC-ACQUISITION-004-R2"
+PRIVATE_CONTRACT_ID = "PPI-R11-BATCH-EVIDENCE-004-R2"
+COLLECTOR_RELEASE_ID = "PPI-PUBLIC-COLLECTOR-004-R2"
+RECOGNITION_PATH = "/v2/reference/news"
+RECOGNITION_OPERATION = "ticker_news"
+RECOGNITION_LIMIT = 50
 WORKFLOW_PATH = ".github/workflows/collect-r11-public-evidence-batch4.yml"
 SHARDS = (
     (0, ["AAPL", "MU", "NVDA", "AMD"]),
@@ -83,9 +86,9 @@ def collect_sharded(scope: dict[str, Any], output_root: Path, request_id: str, s
     collector.require(scope["authorized_actions"] == [], "collection scope grants downstream authority")
     collector.require(not output_root.exists() or not any(output_root.rglob("*")), "output root must be empty")
 
-    alpha_key = os.environ.get("PPI_ALPHA_VANTAGE_API_KEY", "").strip()
+    massive_key = os.environ.get("PPI_MASSIVE_API_KEY", "").strip()
     marketdata_token = os.environ.get("PPI_MARKETDATA_TOKEN", "").strip()
-    collector.require(len(alpha_key) >= 8, "PPI_ALPHA_VANTAGE_API_KEY is missing")
+    collector.require(len(massive_key) >= 8, "PPI_MASSIVE_API_KEY is missing")
     collector.require(len(marketdata_token) >= 8, "PPI_MARKETDATA_TOKEN is missing")
 
     collection_started = collector.utc_now()
@@ -93,10 +96,10 @@ def collect_sharded(scope: dict[str, Any], output_root: Path, request_id: str, s
     payloads: dict[tuple[str, str], dict[str, Any]] = {}
     receipts: dict[tuple[str, str], dict[str, Any]] = {}
     shard_rows: list[dict[str, Any]] = []
-    alpha_index = 0
+    recognition_index = 0
 
     # Spend the required QQQ benchmark call first so its rate-limit headers act
-    # as a real quota preflight before Alpha Vantage/Yahoo work is consumed.
+    # as a real quota preflight before Massive/Yahoo work is consumed.
     benchmark_payload, benchmark_receipt = collector.request_json(
         provider="marketdata",
         host=collector.MARKETDATA_HOST,
@@ -121,22 +124,23 @@ def collect_sharded(scope: dict[str, Any], output_root: Path, request_id: str, s
         checkpoint_rows: list[dict[str, Any]] = []
 
         for ticker in tickers:
-            if alpha_index:
-                collector.time.sleep(collector.ALPHA_MIN_INTERVAL_SECONDS)
+            if recognition_index:
+                collector.time.sleep(collector.MASSIVE_MIN_INTERVAL_SECONDS)
+            # The key travels only in the Authorization header, never in the URL.
             payload, receipt = collector.request_json(
-                provider="alpha_vantage",
-                host=collector.ALPHA_HOST,
-                path="/query",
+                provider="massive",
+                host=collector.MASSIVE_HOST,
+                path=RECOGNITION_PATH,
                 params={
-                    "function": "NEWS_SENTIMENT",
-                    "tickers": ticker,
-                    "limit": 50,
-                    "sort": "LATEST",
-                    "apikey": alpha_key,
+                    "ticker": ticker,
+                    "order": "desc",
+                    "sort": "published_utc",
+                    "limit": RECOGNITION_LIMIT,
                 },
+                headers={"Authorization": f"Bearer {massive_key}"},
             )
-            alpha_index += 1
-            receipt = {**receipt, "operation": "NEWS_SENTIMENT", "category": "independent_recognition", "entity": ticker}
+            recognition_index += 1
+            receipt = {**receipt, "operation": RECOGNITION_OPERATION, "category": "independent_recognition", "entity": ticker}
             payloads[(ticker, "independent_recognition")] = payload
             receipts[(ticker, "independent_recognition")] = receipt
             request_receipts.append(receipt)
@@ -287,7 +291,7 @@ def collect_sharded(scope: dict[str, Any], output_root: Path, request_id: str, s
         "bundle_count": 64,
         "exact_path_count": 66,
         "provider_operation_count": 65,
-        "alpha_vantage_request_count": 16,
+        "massive_request_count": 16,
         "bundles": entries,
         "public_raw_storage_authorized": False,
         "private_review_status": "not_performed",
@@ -315,7 +319,7 @@ def collect_sharded(scope: dict[str, Any], output_root: Path, request_id: str, s
         "queue_receipt_sha256": collector.QUEUE_RECEIPT_SHA256,
         "batch_sequence": 4,
         "provider_request_count": 65,
-        "alpha_vantage_request_count": 16,
+        "massive_request_count": 16,
         "provider_requests": request_receipts,
         "bundle_count": 64,
         "exact_path_count": 66,

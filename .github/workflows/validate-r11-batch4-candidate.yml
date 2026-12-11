@@ -5,6 +5,12 @@ on:
     paths:
       - 'contracts/PPI-R11-PUBLIC-ACQUISITION-004-R1.json'
       - 'contracts/PPI-PUBLIC-COLLECTOR-004-R1.json'
+      - 'contracts/PPI-R11-PUBLIC-ACQUISITION-004-R2.json'
+      - 'contracts/PPI-PUBLIC-COLLECTOR-004-R2.json'
+      - 'src/collect_raw_provider_evidence.py'
+      - 'src/scan_job_log_batch4.py'
+      - 'tests/test_public_boundary.py'
+      - 'tests/test_batch4_r2_massive.py'
       - 'config/r11_batch_004.json'
       - 'config/provider_licensing_dispositions_batch4.json'
       - 'src/*batch4.py'
@@ -28,4 +34,4 @@ jobs:
         run: |
           python -m py_compile             src/collect_raw_provider_evidence_batch4.py             src/run_resumable_batch4.py             src/publish_private_handoff_batch4.py             src/publish_prepared_private_handoff_batch4.py             src/private_checkpoint_store_batch4.py             src/scan_job_log_batch4.py
       - name: Run batch-4 regression tests
-        run: python -m unittest tests.test_batch4_candidate -v
+        run: python -m unittest tests.test_batch4_candidate tests.test_batch4_r2_massive tests.test_public_boundary tests.test_alpha_notice_classification -v
