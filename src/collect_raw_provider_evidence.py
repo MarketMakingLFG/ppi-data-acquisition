@@ -34,8 +34,27 @@ YFINANCE_TIMEOUT_SECONDS = 40
 MAX_ATTEMPTS = 3
 MAX_RETRY_DELAY_SECONDS = 30
 ALPHA_MIN_INTERVAL_SECONDS = 12.5
+
+# Alpha Vantage notices can repeat the caller's API key, so the notice text is
+# never logged. Only one of these fixed category names reaches diagnostics.
+ALPHA_NOTICE_CLASSES = (
+    ("burst_rate_limit", ("sparingly", "per second", "per minute")),
+    ("daily_request_limit", ("per day", "daily rate limit")),
+    ("premium_only", ("premium endpoint", "premium-only", "premium only")),
+    ("invalid_api_key", ("apikey is invalid", "invalid or missing")),
+    ("invalid_request", ("invalid api call",)),
+)
 YFINANCE_VERSION = "1.5.1"
 BENCHMARK = "QQQ"
+
+
+def classify_alpha_notice(message: Any) -> str:
+    """Return a fixed category for an Alpha Vantage notice without echoing it."""
+    text = message.lower() if isinstance(message, str) else ""
+    for category, needles in ALPHA_NOTICE_CLASSES:
+        if any(needle in text for needle in needles):
+            return category
+    return "unclassified"
 
 
 class CollectionError(RuntimeError):
@@ -113,7 +132,10 @@ def request_json(
             if provider == "alpha_vantage":
                 for key in ("Error Message", "Information", "Note"):
                     if payload.get(key):
-                        raise CollectionError(f"Alpha Vantage returned provider field {key}")
+                        raise CollectionError(
+                            f"Alpha Vantage returned provider field {key}"
+                            f":class={classify_alpha_notice(payload.get(key))}"
+                        )
             if provider == "marketdata":
                 require(payload.get("s") == "ok", f"MarketData returned status {payload.get('s')!r}")
             receipt = {
