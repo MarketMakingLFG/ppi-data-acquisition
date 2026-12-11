@@ -62,7 +62,19 @@
     },
     "credential_transport": "authorization_bearer_header",
     "minimum_interval_seconds": 12.5,
-    "plan_assumption": "stocks_basic_free_five_calls_per_minute"
+    "plan_assumption": "stocks_basic_free_five_calls_per_minute",
+    "credential_secret": "POLYGON_API_KEY",
+    "credential_job_environment_variable": "PPI_MASSIVE_API_KEY",
+    "credential_sharing": "repository_secret_shared_with_other_workflows",
+    "rate_limit_retry": {
+      "retryable_statuses": [
+        429,
+        "5xx"
+      ],
+      "maximum_attempts": 6,
+      "http_429_wait_seconds": "min(max(retry_after_or_backoff, 13 * attempt), 65)",
+      "non_retryable": "any other HTTP error, non-OK status, or missing results"
+    }
   },
   "queue_receipt_sha256": "afd074a959c2c612f6dd5f6c91ed66ce2346144167c73b4d21999005e9a049b3",
   "maximum_input_age_hours": 168,

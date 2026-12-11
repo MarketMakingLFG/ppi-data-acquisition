@@ -38,6 +38,10 @@ ALPHA_MIN_INTERVAL_SECONDS = 12.5
 # Massive (formerly Polygon.io) Stocks Basic allows five calls per minute.
 MASSIVE_MIN_INTERVAL_SECONDS = 12.5
 MASSIVE_RATE_LIMIT_RETRY_SECONDS = 13.0
+# The Massive key is shared with other workflows, so a busy minute can return
+# 429 repeatedly. Allow more attempts with a growing wait, bounded per call.
+MASSIVE_MAX_ATTEMPTS = 6
+MASSIVE_MAX_RETRY_DELAY_SECONDS = 65.0
 
 # Alpha Vantage notices can repeat the caller's API key, so the notice text is
 # never logged. Only one of these fixed category names reaches diagnostics.
@@ -118,7 +122,8 @@ def request_json(
         method="GET",
     )
     errors: list[str] = []
-    for attempt in range(1, MAX_ATTEMPTS + 1):
+    max_attempts = MASSIVE_MAX_ATTEMPTS if provider == "massive" else MAX_ATTEMPTS
+    for attempt in range(1, max_attempts + 1):
         request_started = utc_now()
         try:
             with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
@@ -205,12 +210,16 @@ def request_json(
                     if credit_exhausted and reset_epoch is not None and reset_epoch > int(time.time()):
                         retryable = False
             errors.append(error_text)
-            if not retryable or attempt == MAX_ATTEMPTS:
+            if not retryable or attempt == max_attempts:
                 break
             delay = retry_delay(exc, attempt)
             if provider == "massive" and isinstance(exc, HTTPError) and exc.code == 429:
-                # A five-per-minute window needs a full slot before retrying.
-                delay = max(delay, MASSIVE_RATE_LIMIT_RETRY_SECONDS)
+                # A five-per-minute window needs at least a full slot before retrying,
+                # and a shared key may need several, so the wait grows per attempt.
+                delay = min(
+                    max(delay, MASSIVE_RATE_LIMIT_RETRY_SECONDS * attempt),
+                    MASSIVE_MAX_RETRY_DELAY_SECONDS,
+                )
             sleep_fn(delay)
     raise CollectionError(f"{provider} request failed after bounded retries: {' | '.join(errors)}")
 

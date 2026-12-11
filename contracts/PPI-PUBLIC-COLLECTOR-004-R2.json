@@ -25,6 +25,8 @@
   "pinned_yfinance_version": "1.5.1",
   "massive_batch_request_count": 16,
   "massive_credential_environment_variable": "PPI_MASSIVE_API_KEY",
+  "massive_credential_secret": "POLYGON_API_KEY",
+  "massive_maximum_attempts": 6,
   "benchmark": "QQQ",
   "expected_provider_request_count": 65,
   "expected_bundle_count": 64,

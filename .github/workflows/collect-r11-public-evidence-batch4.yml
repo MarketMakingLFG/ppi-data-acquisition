@@ -71,7 +71,7 @@ jobs:
 
       - name: Validate exact public boundary and secrets
         env:
-          PPI_MASSIVE_API_KEY: ${{ secrets.PPI_MASSIVE_API_KEY }}
+          PPI_MASSIVE_API_KEY: ${{ secrets.POLYGON_API_KEY }}
           PPI_MARKETDATA_TOKEN: ${{ secrets.PPI_MARKETDATA_TOKEN }}
           PPI_PRIVATE_HANDOFF_TOKEN: ${{ secrets.PPI_PRIVATE_HANDOFF_TOKEN }}
         run: |
@@ -112,7 +112,7 @@ jobs:
       - name: Collect or reuse four verified deterministic shards
         id: collect
         env:
-          PPI_MASSIVE_API_KEY: ${{ secrets.PPI_MASSIVE_API_KEY }}
+          PPI_MASSIVE_API_KEY: ${{ secrets.POLYGON_API_KEY }}
           PPI_MARKETDATA_TOKEN: ${{ secrets.PPI_MARKETDATA_TOKEN }}
         run: |
           set -euo pipefail
@@ -139,7 +139,7 @@ jobs:
 
       - name: Confirm secrets are absent from retained package
         env:
-          PPI_MASSIVE_API_KEY: ${{ secrets.PPI_MASSIVE_API_KEY }}
+          PPI_MASSIVE_API_KEY: ${{ secrets.POLYGON_API_KEY }}
           PPI_MARKETDATA_TOKEN: ${{ secrets.PPI_MARKETDATA_TOKEN }}
           PPI_PRIVATE_HANDOFF_TOKEN: ${{ secrets.PPI_PRIVATE_HANDOFF_TOKEN }}
         run: |
@@ -292,7 +292,7 @@ jobs:
 
       - name: Scan exact completed job log for credential leakage
         env:
-          PPI_MASSIVE_API_KEY: ${{ secrets.PPI_MASSIVE_API_KEY }}
+          PPI_MASSIVE_API_KEY: ${{ secrets.POLYGON_API_KEY }}
           PPI_MARKETDATA_TOKEN: ${{ secrets.PPI_MARKETDATA_TOKEN }}
           PPI_PRIVATE_HANDOFF_TOKEN: ${{ secrets.PPI_PRIVATE_HANDOFF_TOKEN }}
         run: |

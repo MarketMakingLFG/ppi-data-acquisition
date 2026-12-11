@@ -150,6 +150,47 @@ class MassiveRequestTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertGreaterEqual(sleeps[0], base.MASSIVE_RATE_LIMIT_RETRY_SECONDS)
 
+    def test_shared_key_rate_limit_waits_grow_and_stop_after_six_attempts(self) -> None:
+        sleeps: list[float] = []
+        calls = []
+
+        def fake_urlopen(request, timeout):  # noqa: ANN001
+            calls.append(1)
+            raise HTTPError(request.full_url, 429, "Too Many Requests", Message(), None)
+
+        with patch.object(base, "urlopen", side_effect=fake_urlopen):
+            with self.assertRaises(base.CollectionError) as raised:
+                base.request_json(
+                    provider="massive",
+                    host=base.MASSIVE_HOST,
+                    path=batch4.RECOGNITION_PATH,
+                    params={"ticker": "ON"},
+                    headers={"Authorization": f"Bearer {FAKE_MASSIVE_KEY}"},
+                    sleep_fn=sleeps.append,
+                )
+        self.assertEqual(len(calls), base.MASSIVE_MAX_ATTEMPTS)
+        self.assertEqual(sleeps, [13.0, 26.0, 39.0, 52.0, 65.0])
+        self.assertIn("attempt=6:HTTPError", str(raised.exception))
+        self.assertNotIn(FAKE_MASSIVE_KEY, str(raised.exception))
+
+    def test_other_providers_keep_three_attempts(self) -> None:
+        calls = []
+
+        def fake_urlopen(request, timeout):  # noqa: ANN001
+            calls.append(1)
+            raise HTTPError(request.full_url, 503, "Unavailable", Message(), None)
+
+        with patch.object(base, "urlopen", side_effect=fake_urlopen):
+            with self.assertRaises(base.CollectionError):
+                base.request_json(
+                    provider="marketdata",
+                    host=base.MARKETDATA_HOST,
+                    path="/v1/stocks/candles/D/ON/",
+                    params={},
+                    sleep_fn=lambda _seconds: None,
+                )
+        self.assertEqual(len(calls), base.MAX_ATTEMPTS)
+
     def test_unauthorized_is_not_retried(self) -> None:
         calls = []
 
@@ -267,7 +308,8 @@ class WorkflowAndContractTests(unittest.TestCase):
     def test_workflow_binds_massive_key_and_drops_alpha_vantage(self) -> None:
         text = (ROOT / ".github/workflows/collect-r11-public-evidence-batch4.yml").read_text(encoding="utf-8")
         self.assertNotIn("ALPHA_VANTAGE", text)
-        self.assertEqual(text.count("PPI_MASSIVE_API_KEY: ${{ secrets.PPI_MASSIVE_API_KEY }}"), 4)
+        self.assertEqual(text.count("PPI_MASSIVE_API_KEY: ${{ secrets.POLYGON_API_KEY }}"), 4)
+        self.assertNotIn("secrets.PPI_MASSIVE_API_KEY", text)
         self.assertIn('test "${#PPI_MASSIVE_API_KEY}" -ge 8', text)
 
     def test_job_log_scanner_checks_the_massive_key(self) -> None:
@@ -290,6 +332,8 @@ class WorkflowAndContractTests(unittest.TestCase):
             self.assertEqual(r2["authorized_actions"], [])
         acquisition = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-004-R2.json").read_text(encoding="utf-8"))
         self.assertEqual(acquisition["massive_request"]["credential_transport"], "authorization_bearer_header")
+        self.assertEqual(acquisition["massive_request"]["credential_secret"], "POLYGON_API_KEY")
+        self.assertEqual(acquisition["massive_request"]["rate_limit_retry"]["maximum_attempts"], base.MASSIVE_MAX_ATTEMPTS)
         self.assertEqual(acquisition["maximum_input_age_hours"], 168)
         for field in (
             "private_dispatch_authorized", "scoring_authorized", "registry_mutation_authorized",
