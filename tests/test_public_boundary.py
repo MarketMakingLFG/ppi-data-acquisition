@@ -29,8 +29,8 @@ class PublicBoundaryTests(unittest.TestCase):
 
     def test_batch_four_contract_candidate_is_exact_and_non_authorizing(self) -> None:
         scope = json.loads((ROOT / "config/r11_batch_004.json").read_text(encoding="utf-8"))
-        acquisition = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-004-R1.json").read_text(encoding="utf-8"))
-        collector = json.loads((ROOT / "contracts/PPI-PUBLIC-COLLECTOR-004-R1.json").read_text(encoding="utf-8"))
+        acquisition = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-004-R2.json").read_text(encoding="utf-8"))
+        collector = json.loads((ROOT / "contracts/PPI-PUBLIC-COLLECTOR-004-R2.json").read_text(encoding="utf-8"))
         licensing = json.loads((ROOT / "config/provider_licensing_dispositions_batch4.json").read_text(encoding="utf-8"))
 
         expected = ["AAPL","MU","NVDA","AMD","AVGO","INTC","TSM","ARM","QCOM","MRVL","GFS","TXN","STM","ON","NXPI","MCHP"]
@@ -45,7 +45,16 @@ class PublicBoundaryTests(unittest.TestCase):
         self.assertEqual(scope["expected_bundle_count"], 64)
         self.assertEqual(scope["expected_path_count"], 66)
         self.assertEqual(scope["expected_provider_request_count"], 65)
-        self.assertEqual(scope["expected_alpha_vantage_request_count"], 16)
+        self.assertEqual(scope["expected_massive_request_count"], 16)
+        self.assertEqual(scope["contract_id"], acquisition["contract_id"])
+        self.assertEqual(scope["collector_release_id"], collector["contract_id"])
+        self.assertEqual(scope["private_contract_id"], acquisition["private_contract_id"])
+        self.assertEqual(licensing["contract_id"], acquisition["contract_id"])
+        self.assertEqual(acquisition["category_providers"]["independent_recognition"], "massive:ticker_news")
+        self.assertEqual(acquisition["massive_batch_request_count"], 16)
+        self.assertEqual(collector["massive_batch_request_count"], 16)
+        self.assertIn("massive:ticker_news", collector["provider_operations"])
+        self.assertNotIn("alpha_vantage:NEWS_SENTIMENT", collector["provider_operations"])
         self.assertEqual(sum(len(item["tickers"]) for item in scope["shards"]), 16)
         self.assertEqual([ticker for item in scope["shards"] for ticker in item["tickers"]], expected)
         self.assertEqual(acquisition["exact_success_package"], {"bundle_count": 64, "manifest_count": 1, "receipt_count": 1, "path_count": 66})
@@ -56,7 +65,8 @@ class PublicBoundaryTests(unittest.TestCase):
         self.assertEqual(licensing["expected_provider_request_count"], 65)
         limits = {(item["provider"], item["operation"]): item["maximum_batch_requests"] for item in licensing["dispositions"]}
         self.assertEqual(limits[("yahoo_finance_via_yfinance","expectation_history")], 16)
-        self.assertEqual(limits[("alpha_vantage","NEWS_SENTIMENT")], 16)
+        self.assertEqual(limits[("massive","ticker_news")], 16)
+        self.assertNotIn(("alpha_vantage","NEWS_SENTIMENT"), limits)
         self.assertEqual(limits[("marketdata","daily_candles")], 17)
         self.assertEqual(limits[("marketdata","option_chain")], 16)
         for value in (scope, acquisition):

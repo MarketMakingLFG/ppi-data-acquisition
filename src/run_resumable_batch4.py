@@ -97,9 +97,9 @@ def validate_checkpoint(
 
 
 def request_key(provider: str, path: str, params: dict[str, Any]) -> tuple[str, str]:
-    if provider == "alpha_vantage":
-        require(params.get("function") == "NEWS_SENTIMENT", "unexpected Alpha Vantage operation")
-        ticker = str(params.get("tickers", ""))
+    if provider == "massive":
+        require(path == r2.RECOGNITION_PATH, "unexpected Massive operation")
+        ticker = str(params.get("ticker", ""))
         key = (ticker, "independent_recognition")
     elif provider == "marketdata" and path.startswith("/v1/stocks/candles/D/"):
         ticker = path.rstrip("/").split("/")[-1]

@@ -19,7 +19,8 @@ from urllib.request import Request, urlopen
 
 ALPHA_HOST = "www.alphavantage.co"
 MARKETDATA_HOST = "api.marketdata.app"
-ALLOWED_HOSTS = {ALPHA_HOST, MARKETDATA_HOST}
+MASSIVE_HOST = "api.massive.com"
+ALLOWED_HOSTS = {ALPHA_HOST, MARKETDATA_HOST, MASSIVE_HOST}
 PUBLIC_REPOSITORY = "spoudel2010-ux/ppi-data-acquisition"
 PUBLIC_REPOSITORY_ID = 1312286476
 WORKFLOW_PATH = ".github/workflows/collect-r11-public-evidence.yml"
@@ -34,6 +35,9 @@ YFINANCE_TIMEOUT_SECONDS = 40
 MAX_ATTEMPTS = 3
 MAX_RETRY_DELAY_SECONDS = 30
 ALPHA_MIN_INTERVAL_SECONDS = 12.5
+# Massive (formerly Polygon.io) Stocks Basic allows five calls per minute.
+MASSIVE_MIN_INTERVAL_SECONDS = 12.5
+MASSIVE_RATE_LIMIT_RETRY_SECONDS = 13.0
 
 # Alpha Vantage notices can repeat the caller's API key, so the notice text is
 # never logged. Only one of these fixed category names reaches diagnostics.
@@ -138,6 +142,13 @@ def request_json(
                         )
             if provider == "marketdata":
                 require(payload.get("s") == "ok", f"MarketData returned status {payload.get('s')!r}")
+            if provider == "massive":
+                status_value = payload.get("status")
+                require(
+                    status_value == "OK",
+                    f"Massive returned status {str(status_value)[:32]!r}",
+                )
+                require(isinstance(payload.get("results"), list), "Massive news response is missing results")
             receipt = {
                 "provider": provider,
                 "host": host,
@@ -196,7 +207,11 @@ def request_json(
             errors.append(error_text)
             if not retryable or attempt == MAX_ATTEMPTS:
                 break
-            sleep_fn(retry_delay(exc, attempt))
+            delay = retry_delay(exc, attempt)
+            if provider == "massive" and isinstance(exc, HTTPError) and exc.code == 429:
+                # A five-per-minute window needs a full slot before retrying.
+                delay = max(delay, MASSIVE_RATE_LIMIT_RETRY_SECONDS)
+            sleep_fn(delay)
     raise CollectionError(f"{provider} request failed after bounded retries: {' | '.join(errors)}")
 
 
@@ -243,7 +258,34 @@ def fetch_yfinance_expectations(entity: str) -> tuple[dict[str, Any], dict[str, 
     }
 
 
+def massive_news_event_time(payload: dict[str, Any]) -> str | None:
+    results = payload.get("results")
+    if not isinstance(results, list):
+        return None
+    parsed: list[datetime] = []
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        value = str(item.get("published_utc", "")).strip()
+        if not value:
+            continue
+        try:
+            when = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if when.tzinfo is None:
+            continue
+        parsed.append(when.astimezone(timezone.utc).replace(microsecond=0))
+    if not parsed:
+        return None
+    return max(parsed).isoformat().replace("+00:00", "Z")
+
+
 def provider_event_time(category: str, payload: dict[str, Any], fallback: str) -> str:
+    if category == "independent_recognition" and "results" in payload and "feed" not in payload:
+        massive_time = massive_news_event_time(payload)
+        if massive_time:
+            return massive_time
     if category == "independent_recognition":
         feed = payload.get("feed")
         if isinstance(feed, list):
