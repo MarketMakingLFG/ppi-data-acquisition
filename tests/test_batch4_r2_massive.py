@@ -283,7 +283,7 @@ class ShardedCollectionTests(unittest.TestCase):
             self.assertEqual(params, {"ticker": params["ticker"], "order": "desc", "sort": "published_utc", "limit": 50})
             self.assertEqual(headers, {"Authorization": f"Bearer {FAKE_MASSIVE_KEY}"})
         self.assertEqual(sleeps, [base.MASSIVE_MIN_INTERVAL_SECONDS] * 15)
-        self.assertEqual(receipt["contract_id"], "PPI-R11-PUBLIC-ACQUISITION-004-R2")
+        self.assertEqual(receipt["contract_id"], "PPI-R11-PUBLIC-ACQUISITION-004-R3")
         self.assertEqual(receipt["massive_request_count"], 16)
         self.assertEqual(receipt["provider_request_count"], 65)
         self.assertNotIn("alpha_vantage_request_count", receipt)
@@ -322,6 +322,24 @@ class WorkflowAndContractTests(unittest.TestCase):
         )
         self.assertEqual(completed.stdout.strip(), "PPI_MASSIVE_API_KEY,PPI_MARKETDATA_TOKEN,PPI_PRIVATE_HANDOFF_TOKEN")
 
+    def test_r3_changes_only_contract_identity_and_private_binding(self) -> None:
+        identity = {
+            "contract_id", "supersedes", "revision_reason", "private_contract_id", "collector_release_id",
+            "collector_release_contract_path", "private_recognition_record_windows_hours", "private_shadow_policy_id",
+        }
+        r2 = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-004-R2.json").read_text(encoding="utf-8"))
+        r3 = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-004-R3.json").read_text(encoding="utf-8"))
+        self.assertEqual({k: v for k, v in r2.items() if k not in identity}, {k: v for k, v in r3.items() if k not in identity})
+        self.assertEqual(r3["private_recognition_record_windows_hours"], {"primary": 168, "fallback": 720})
+        self.assertEqual(r3["private_shadow_policy_id"], "PPI-R11-SHADOW-POLICY-002")
+        self.assertEqual(r3["maximum_input_age_hours"], 168)
+        c2 = json.loads((ROOT / "contracts/PPI-PUBLIC-COLLECTOR-004-R2.json").read_text(encoding="utf-8"))
+        c3 = json.loads((ROOT / "contracts/PPI-PUBLIC-COLLECTOR-004-R3.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            {k: v for k, v in c2.items() if k not in {"contract_id", "supersedes"}},
+            {k: v for k, v in c3.items() if k not in {"contract_id", "supersedes"}},
+        )
+
     def test_r1_records_are_kept_and_superseded(self) -> None:
         for name in ("PPI-R11-PUBLIC-ACQUISITION-004", "PPI-PUBLIC-COLLECTOR-004"):
             r1 = json.loads((ROOT / f"contracts/{name}-R1.json").read_text(encoding="utf-8"))
@@ -330,7 +348,13 @@ class WorkflowAndContractTests(unittest.TestCase):
             self.assertEqual(r2["contract_id"], f"{name}-R2")
             self.assertEqual(r2["supersedes"], f"{name}-R1")
             self.assertEqual(r2["authorized_actions"], [])
-        acquisition = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-004-R2.json").read_text(encoding="utf-8"))
+        for name in ("PPI-R11-PUBLIC-ACQUISITION-004", "PPI-PUBLIC-COLLECTOR-004"):
+            r2 = json.loads((ROOT / f"contracts/{name}-R2.json").read_text(encoding="utf-8"))
+            r3 = json.loads((ROOT / f"contracts/{name}-R3.json").read_text(encoding="utf-8"))
+            self.assertEqual(r3["contract_id"], f"{name}-R3")
+            self.assertEqual(r3["supersedes"], f"{name}-R2")
+            self.assertEqual(r3["authorized_actions"], [])
+        acquisition = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-004-R3.json").read_text(encoding="utf-8"))
         self.assertEqual(acquisition["massive_request"]["credential_transport"], "authorization_bearer_header")
         self.assertEqual(acquisition["massive_request"]["credential_secret"], "POLYGON_API_KEY")
         self.assertEqual(acquisition["massive_request"]["rate_limit_retry"]["maximum_attempts"], base.MASSIVE_MAX_ATTEMPTS)

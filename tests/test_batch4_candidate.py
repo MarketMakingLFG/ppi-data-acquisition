@@ -48,9 +48,9 @@ class BatchFourCandidateTests(unittest.TestCase):
         ))
 
     def test_collector_identity_is_batch_four_only(self) -> None:
-        self.assertEqual(batch4.PUBLIC_CONTRACT_ID, "PPI-R11-PUBLIC-ACQUISITION-004-R2")
-        self.assertEqual(batch4.PRIVATE_CONTRACT_ID, "PPI-R11-BATCH-EVIDENCE-004-R2")
-        self.assertEqual(batch4.COLLECTOR_RELEASE_ID, "PPI-PUBLIC-COLLECTOR-004-R2")
+        self.assertEqual(batch4.PUBLIC_CONTRACT_ID, "PPI-R11-PUBLIC-ACQUISITION-004-R3")
+        self.assertEqual(batch4.PRIVATE_CONTRACT_ID, "PPI-R11-BATCH-EVIDENCE-004-R3")
+        self.assertEqual(batch4.COLLECTOR_RELEASE_ID, "PPI-PUBLIC-COLLECTOR-004-R3")
         self.assertEqual(batch4.WORKFLOW_PATH, ".github/workflows/collect-r11-public-evidence-batch4.yml")
         self.assertEqual([len(tickers) for _, tickers in batch4.SHARDS], [4,4,4,4])
 
