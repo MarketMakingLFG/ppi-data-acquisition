@@ -28,7 +28,7 @@ PUBLIC_REPOSITORY = "MarketMakingLFG/ppi-data-acquisition"
 PUBLIC_REPOSITORY_ID = 1312286476
 PRIVATE_REPOSITORY = "musksuman3/ai-signal-engine"
 PRIVATE_REPOSITORY_ID = 1290626648
-WORKFLOW_PATH = ".github/workflows/collect-r11-public-evidence-batch.yml"
+WORKFLOW_PATH = ".github/workflows/collect-r11-public-evidence.yml"
 QUEUE_RECEIPT_SHA256 = "afd074a959c2c612f6dd5f6c91ed66ce2346144167c73b4d21999005e9a049b3"
 CATEGORIES = (
     "expectation_history",

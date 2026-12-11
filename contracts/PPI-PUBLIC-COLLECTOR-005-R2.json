@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0.0",
+  "contract_id": "PPI-PUBLIC-COLLECTOR-005-R2",
+  "status": "frozen",
+  "supersedes": "PPI-PUBLIC-COLLECTOR-005-R1",
+  "public_contract_id": "PPI-R11-PUBLIC-ACQUISITION-005-R2",
+  "repository": "MarketMakingLFG/ppi-data-acquisition",
+  "repository_id": 1312286476,
+  "source_binding": {
+    "method": "runtime_head_sha_and_receipt_hashes",
+    "required_branch": "main",
+    "collector_entrypoint_path": "src/run_resumable_r11_batch.py",
+    "collector_implementation_paths": [
+      "src/collect_r11_batch.py",
+      "src/collect_raw_provider_evidence.py",
+      "src/r11_batch.py"
+    ],
+    "expectation_helper_paths": [
+      "src/fetch_yfinance_expectations_r11_batch.py",
+      "src/fetch_yfinance_expectations.py"
+    ],
+    "handoff_path": "src/publish_r11_batch_handoff.py",
+    "checkpoint_store_path": "src/r11_batch_checkpoint_store.py",
+    "workflow_path": ".github/workflows/collect-r11-public-evidence.yml",
+    "scope_path": "config/r11_batches/batch_005.json",
+    "licensing_path": "config/r11_batches/licensing_batch_005.json"
+  },
+  "provider_operations": [
+    "yahoo_finance_via_yfinance:expectation_history",
+    "massive:ticker_news",
+    "marketdata:daily_candles",
+    "marketdata:option_chain"
+  ],
+  "pinned_yfinance_version": "1.5.1",
+  "massive_batch_request_count": 20,
+  "massive_credential_environment_variable": "PPI_MASSIVE_API_KEY",
+  "massive_credential_secret": "POLYGON_API_KEY",
+  "massive_maximum_attempts": 6,
+  "benchmark": "QQQ",
+  "expected_provider_request_count": 81,
+  "expected_bundle_count": 80,
+  "expected_path_count": 82,
+  "shard_count": 5,
+  "tickers_per_shard": 4,
+  "public_raw_artifact_uploaded": false,
+  "private_release_handoff": true,
+  "authorized_actions": []
+}

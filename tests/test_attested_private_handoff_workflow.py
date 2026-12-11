@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOW = ROOT / ".github/workflows/collect-r11-public-evidence.yml"
+WORKFLOW = ROOT / "archive/workflows/collect-r11-public-evidence-batch3.yml"
 PUBLISHER = ROOT / "src/publish_prepared_private_handoff.py"
 
 class AttestedPrivateHandoffWorkflowTests(unittest.TestCase):
