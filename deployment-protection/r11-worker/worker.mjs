@@ -7,7 +7,8 @@ const EXPECTED_ENV = "r11-public-acquisition-protected";
 const EXPECTED_APP_SLUG = "ppi-r11-independent-protection";
 const EXPECTED_WORKFLOWS = new Set([
   ".github/workflows/collect-r11-public-evidence.yml",
-  ".github/workflows/collect-r11-public-evidence-batch4.yml"
+  ".github/workflows/collect-r11-public-evidence-batch4.yml",
+  ".github/workflows/collect-r11-public-evidence-batch.yml"
 ]);
 const DEFAULT_MAX_RUN_AGE_SECONDS = 3600;
 const encoder = new TextEncoder();
