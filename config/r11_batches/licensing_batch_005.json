@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "contract_id": "PPI-R11-PUBLIC-ACQUISITION-005-R1",
+  "contract_id": "PPI-R11-PUBLIC-ACQUISITION-005-R2",
   "status": "frozen",
   "public_repository": "MarketMakingLFG/ppi-data-acquisition",
   "public_raw_artifact_policy": "public_storage_prohibited",

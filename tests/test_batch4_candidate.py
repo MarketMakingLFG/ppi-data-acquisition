@@ -234,7 +234,7 @@ class BatchFourCandidateTests(unittest.TestCase):
     def test_batch_three_files_remain_present(self) -> None:
         self.assertTrue((ROOT / "config/r11_batch_003.json").is_file())
         self.assertTrue((ROOT / "src/collect_raw_provider_evidence_r2.py").is_file())
-        self.assertTrue((ROOT / ".github/workflows/collect-r11-public-evidence.yml").is_file())
+        self.assertTrue((ROOT / "archive/workflows/collect-r11-public-evidence-batch3.yml").is_file())
 
 
 if __name__ == "__main__":

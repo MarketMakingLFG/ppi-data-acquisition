@@ -77,7 +77,7 @@ class PublicBoundaryTests(unittest.TestCase):
         self.assertEqual(licensing["authorized_actions"], [])
 
     def test_workflow_is_manual_dispatch_read_only_and_private_handoff_only(self) -> None:
-        text = (ROOT / ".github/workflows/collect-r11-public-evidence.yml").read_text(encoding="utf-8")
+        text = (ROOT / "archive/workflows/collect-r11-public-evidence-batch3.yml").read_text(encoding="utf-8")
         self.assertIn("\n  workflow_dispatch:\n", text)
         self.assertNotIn("\n  schedule:\n", text)
         self.assertNotIn("\n  push:\n", text)

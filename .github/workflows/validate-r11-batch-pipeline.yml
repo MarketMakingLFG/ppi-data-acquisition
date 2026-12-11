@@ -18,7 +18,7 @@ on:
       - 'src/scan_job_log.py'
       - 'tests/test_r11_batch_pipeline.py'
       - 'deployment-protection/r11-worker/**'
-      - '.github/workflows/collect-r11-public-evidence-batch.yml'
+      - '.github/workflows/collect-r11-public-evidence.yml'
       - '.github/workflows/validate-r11-batch-pipeline.yml'
   workflow_dispatch:
 

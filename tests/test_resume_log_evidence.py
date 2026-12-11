@@ -279,7 +279,7 @@ class ProtectedEnvironmentEvidenceTests(unittest.TestCase):
 
 class WorkflowWiringTests(unittest.TestCase):
     def test_workflow_persists_private_checkpoint_and_scans_completed_job_log(self) -> None:
-        text = (ROOT / ".github/workflows/collect-r11-public-evidence.yml").read_text(encoding="utf-8")
+        text = (ROOT / "archive/workflows/collect-r11-public-evidence-batch3.yml").read_text(encoding="utf-8")
         self.assertIn("actions: read", text)
         self.assertIn("src/run_resumable_r2.py", text)
         self.assertIn("src/private_checkpoint_store.py restore", text)
@@ -292,7 +292,7 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertNotIn("runtime/r11-batch3-private-checkpoint/", text.split("Retain public safe success metadata", 1)[1])
 
     def test_protected_environment_preflight_precedes_provider_secret_step(self) -> None:
-        text = (ROOT / ".github/workflows/collect-r11-public-evidence.yml").read_text(encoding="utf-8")
+        text = (ROOT / "archive/workflows/collect-r11-public-evidence-batch3.yml").read_text(encoding="utf-8")
         self.assertEqual(text.count("environment: r11-public-acquisition-protected"), 2)
         self.assertIn("--environment-preflight", text)
         self.assertIn("--environment-receipt", text)

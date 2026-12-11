@@ -1,15 +1,10 @@
-name: Collect R11 batch public provider evidence
-run-name: R11 batch ${{ inputs.batch }} public collection
+name: Collect R11 public provider evidence
 
 on:
   workflow_dispatch:
     inputs:
-      batch:
-        description: Frozen generic R11 batch sequence (5-20)
-        required: true
-        type: string
       confirmation:
-        description: Type COLLECT-R11-BATCH-<batch>
+        description: Type COLLECT-R11-BATCH-3
         required: true
         type: string
       request_id:
@@ -31,11 +26,10 @@ concurrency:
 
 env:
   PRIVATE_RELEASE_HANDOFF_ENABLED: true
-  OUTPUT_ROOT: runtime/r11-batch-private-package
-  SAFE_ROOT: runtime/r11-batch-public-safe
-  FAILURE_ROOT: runtime/r11-batch-failure
-  CHECKPOINT_ROOT: runtime/r11-batch-private-checkpoint
-  BATCH: ${{ inputs.batch }}
+  OUTPUT_ROOT: runtime/r11-batch3-private-package
+  SAFE_ROOT: runtime/r11-batch3-public-safe
+  FAILURE_ROOT: runtime/r11-batch3-failure
+  CHECKPOINT_ROOT: runtime/r11-batch3-private-checkpoint
   CONFIRMATION: ${{ inputs.confirmation }}
   REQUEST_ID: ${{ inputs.request_id }}
 
@@ -52,15 +46,6 @@ jobs:
           ref: main
           persist-credentials: false
 
-      - name: Validate frozen batch definition and dispatch inputs
-        run: |
-          set -euo pipefail
-          case "$BATCH" in
-            [5-9]|1[0-9]|20) ;;
-            *) echo "Invalid batch" >&2; exit 1 ;;
-          esac
-          python src/r11_batch.py --batch "$BATCH" --confirmation "$CONFIRMATION" --request-id "$REQUEST_ID"
-
       - name: Verify protected environment before provider access
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -71,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$FAILURE_ROOT"
-          python src/scan_job_log_r11_batch.py \
+          python src/scan_job_log.py \
             --environment-preflight \
             --output "$FAILURE_ROOT/protected-environment-preflight.json"
 
@@ -86,35 +71,33 @@ jobs:
 
       - name: Validate exact public boundary and secrets
         env:
-          PPI_MASSIVE_API_KEY: ${{ secrets.POLYGON_API_KEY }}
+          PPI_ALPHA_VANTAGE_API_KEY: ${{ secrets.PPI_ALPHA_VANTAGE_API_KEY }}
           PPI_MARKETDATA_TOKEN: ${{ secrets.PPI_MARKETDATA_TOKEN }}
           PPI_PRIVATE_HANDOFF_TOKEN: ${{ secrets.PPI_PRIVATE_HANDOFF_TOKEN }}
         run: |
           set -euo pipefail
-          test "$CONFIRMATION" = "COLLECT-R11-BATCH-${BATCH}"
-          test -n "$PPI_MASSIVE_API_KEY"
+          test "$CONFIRMATION" = "COLLECT-R11-BATCH-3"
+          test -n "$PPI_ALPHA_VANTAGE_API_KEY"
           test -n "$PPI_MARKETDATA_TOKEN"
           test -n "$PPI_PRIVATE_HANDOFF_TOKEN"
-          test "${#PPI_MASSIVE_API_KEY}" -ge 8
+          test "${#PPI_ALPHA_VANTAGE_API_KEY}" -ge 8
           test "${#PPI_MARKETDATA_TOKEN}" -ge 8
           test "${#PPI_PRIVATE_HANDOFF_TOKEN}" -ge 20
           if [ -n "$REQUEST_ID" ]; then
             case "$REQUEST_ID" in
-              "r11-batch${BATCH}-"[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+              r11-batch3-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
               *) echo "Invalid request_id" >&2; exit 1 ;;
             esac
           fi
           python -m py_compile \
             src/collect_raw_provider_evidence.py \
-            src/r11_batch.py \
-            src/collect_r11_batch.py \
-            src/run_resumable_r11_batch.py \
-            src/r11_batch_checkpoint_store.py \
-            src/scan_job_log_r11_batch.py \
+            src/collect_raw_provider_evidence_r2.py \
+            src/run_resumable_r2.py \
+            src/private_checkpoint_store.py \
+            src/scan_job_log.py \
             src/fetch_yfinance_expectations.py \
-            src/fetch_yfinance_expectations_r11_batch.py \
-            src/publish_private_handoff_batch4.py \
-            src/publish_r11_batch_handoff.py
+            src/publish_private_handoff.py \
+            src/publish_prepared_private_handoff.py
           python -m unittest discover -s tests -p "test_*.py" -v
 
       - name: Restore prior-attempt checkpoint from private storage
@@ -123,18 +106,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$OUTPUT_ROOT" "$SAFE_ROOT" "$FAILURE_ROOT" "$CHECKPOINT_ROOT"
-          python src/r11_batch_checkpoint_store.py --batch "$BATCH" restore \
+          python src/private_checkpoint_store.py restore \
             --output "$CHECKPOINT_ROOT/prior.json"
 
-      - name: Collect or reuse verified deterministic shards
+      - name: Collect or reuse four verified deterministic shards
         id: collect
         env:
-          PPI_MASSIVE_API_KEY: ${{ secrets.POLYGON_API_KEY }}
+          PPI_ALPHA_VANTAGE_API_KEY: ${{ secrets.PPI_ALPHA_VANTAGE_API_KEY }}
           PPI_MARKETDATA_TOKEN: ${{ secrets.PPI_MARKETDATA_TOKEN }}
         run: |
           set -euo pipefail
-          python src/run_resumable_r11_batch.py \
-            --batch "$BATCH" \
+          python src/run_resumable_r2.py \
+            --scope config/r11_batch_003.json \
             --output-root "$OUTPUT_ROOT" \
             --request-id "$REQUEST_ID" \
             --failure-output "$FAILURE_ROOT/failure-diagnostics.json" \
@@ -149,14 +132,14 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f "$CHECKPOINT_ROOT/current.json" ]; then
-            python src/r11_batch_checkpoint_store.py --batch "$BATCH" publish \
+            python src/private_checkpoint_store.py publish \
               --checkpoint "$CHECKPOINT_ROOT/current.json" \
               --receipt "$SAFE_ROOT/private-checkpoint-persistence.json"
           fi
 
       - name: Confirm secrets are absent from retained package
         env:
-          PPI_MASSIVE_API_KEY: ${{ secrets.POLYGON_API_KEY }}
+          PPI_ALPHA_VANTAGE_API_KEY: ${{ secrets.PPI_ALPHA_VANTAGE_API_KEY }}
           PPI_MARKETDATA_TOKEN: ${{ secrets.PPI_MARKETDATA_TOKEN }}
           PPI_PRIVATE_HANDOFF_TOKEN: ${{ secrets.PPI_PRIVATE_HANDOFF_TOKEN }}
         run: |
@@ -166,7 +149,7 @@ jobs:
           from pathlib import Path
           roots = [Path(os.environ["OUTPUT_ROOT"]), Path(os.environ["SAFE_ROOT"]), Path(os.environ["FAILURE_ROOT"])]
           secrets = [
-              os.environ.get("PPI_MASSIVE_API_KEY", "").encode(),
+              os.environ.get("PPI_ALPHA_VANTAGE_API_KEY", "").encode(),
               os.environ.get("PPI_MARKETDATA_TOKEN", "").encode(),
               os.environ.get("PPI_PRIVATE_HANDOFF_TOKEN", "").encode(),
           ]
@@ -182,8 +165,7 @@ jobs:
       - name: Prepare exact package for provenance attestation
         run: |
           set -euo pipefail
-          python src/publish_r11_batch_handoff.py prepare \
-            --batch "$BATCH" \
+          python src/publish_prepared_private_handoff.py prepare \
             --package-root "$OUTPUT_ROOT" \
             --archive "$RUNNER_TEMP/ppi-r11-private-handoff.zip" \
             --summary "$SAFE_ROOT/private-handoff-preparation.json"
@@ -199,8 +181,7 @@ jobs:
           PPI_PRIVATE_HANDOFF_TOKEN: ${{ secrets.PPI_PRIVATE_HANDOFF_TOKEN }}
         run: |
           set -euo pipefail
-          python src/publish_r11_batch_handoff.py publish \
-            --batch "$BATCH" \
+          python src/publish_prepared_private_handoff.py publish \
             --package-root "$OUTPUT_ROOT" \
             --archive "$RUNNER_TEMP/ppi-r11-private-handoff.zip" \
             --preparation-summary "$SAFE_ROOT/private-handoff-preparation.json" \
@@ -220,8 +201,6 @@ jobs:
           receipt = {
               "schema_version": "1.0.0",
               "status": "public_collection_private_handoff_complete",
-              "batch_sequence": int(os.environ["BATCH"]),
-              "public_contract_id": source["public_contract_id"],
               "repository": os.environ["GITHUB_REPOSITORY"],
               "repository_id": int(os.environ["GITHUB_REPOSITORY_ID"]),
               "workflow_run_id": int(os.environ["GITHUB_RUN_ID"]),
@@ -249,15 +228,15 @@ jobs:
           PPI_PRIVATE_HANDOFF_TOKEN: ${{ secrets.PPI_PRIVATE_HANDOFF_TOKEN }}
         run: |
           set -euo pipefail
-          python src/r11_batch_checkpoint_store.py --batch "$BATCH" cleanup \
+          python src/private_checkpoint_store.py cleanup \
             --receipt "$SAFE_ROOT/private-checkpoint-cleanup.json"
 
       - name: Retain public safe success metadata
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ppi-r11-batch${{ inputs.batch }}-public-success-${{ github.run_id }}-${{ github.run_attempt }}
-          path: runtime/r11-batch-public-safe/
+          name: ppi-r11-public-success-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runtime/r11-batch3-public-safe/
           retention-days: 30
           if-no-files-found: error
 
@@ -265,8 +244,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ppi-r11-batch${{ inputs.batch }}-public-failure-${{ github.run_id }}-${{ github.run_attempt }}
-          path: runtime/r11-batch-failure/
+          name: ppi-r11-public-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runtime/r11-batch3-failure/
           retention-days: 7
           if-no-files-found: warn
 
@@ -275,9 +254,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$PRIVATE_RELEASE_HANDOFF_ENABLED" = "true"
-          test ! -e runtime/r11-batch-public-safe/cumulative-manifest.json
-          test ! -e runtime/r11-batch-public-safe/collection-receipt.json
-          test ! -e runtime/r11-batch-public-safe/current.json
+          test ! -e runtime/r11-batch3-public-safe/cumulative-manifest.json
+          test ! -e runtime/r11-batch3-public-safe/collection-receipt.json
+          test ! -e runtime/r11-batch3-public-safe/current.json
 
   scan-job-log:
     name: scan completed producer job log
@@ -290,7 +269,7 @@ jobs:
       actions: read
       contents: read
     env:
-      LOG_SAFE_ROOT: runtime/r11-batch-job-log-scan
+      LOG_SAFE_ROOT: runtime/r11-batch3-job-log-scan
     steps:
       - name: Check out approved log scanner
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -313,12 +292,12 @@ jobs:
 
       - name: Scan exact completed job log for credential leakage
         env:
-          PPI_MASSIVE_API_KEY: ${{ secrets.POLYGON_API_KEY }}
+          PPI_ALPHA_VANTAGE_API_KEY: ${{ secrets.PPI_ALPHA_VANTAGE_API_KEY }}
           PPI_MARKETDATA_TOKEN: ${{ secrets.PPI_MARKETDATA_TOKEN }}
           PPI_PRIVATE_HANDOFF_TOKEN: ${{ secrets.PPI_PRIVATE_HANDOFF_TOKEN }}
         run: |
           set -euo pipefail
-          python src/scan_job_log_r11_batch.py \
+          python src/scan_job_log.py \
             --log "$RUNNER_TEMP/collect-and-handoff.log" \
             --output "$LOG_SAFE_ROOT/job-log-scan-receipt.json"
 
@@ -333,7 +312,7 @@ jobs:
           PPI_ENVIRONMENT_CREDENTIALS_BOUND: ${{ secrets.PPI_ENVIRONMENT_CREDENTIALS_BOUND }}
         run: |
           set -euo pipefail
-          python src/scan_job_log_r11_batch.py \
+          python src/scan_job_log.py \
             --environment-receipt \
             --log-scan-receipt "$LOG_SAFE_ROOT/job-log-scan-receipt.json" \
             --output "$LOG_SAFE_ROOT/protected-environment-receipt.json"
@@ -342,7 +321,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ppi-r11-batch${{ inputs.batch }}-public-job-log-scan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: runtime/r11-batch-job-log-scan/
+          name: ppi-r11-public-job-log-scan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runtime/r11-batch3-job-log-scan/
           retention-days: 30
           if-no-files-found: warn

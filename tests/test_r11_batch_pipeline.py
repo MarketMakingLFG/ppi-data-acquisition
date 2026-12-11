@@ -83,16 +83,16 @@ class BatchDefinitionTests(unittest.TestCase):
         self.assertEqual(batch.new_tickers, ["ADI", "MPWR", "LSCC", "AMBA"])
         self.assertEqual([tickers for _, tickers in batch.shards], [BATCH5[i:i + 4] for i in range(0, 20, 4)])
         self.assertEqual((batch.bundle_count, batch.path_count, batch.provider_request_count, batch.massive_request_count), (80, 82, 81, 20))
-        self.assertEqual(batch.public_contract_id, "PPI-R11-PUBLIC-ACQUISITION-005-R1")
-        self.assertEqual(batch.private_contract_id, "PPI-R11-BATCH-EVIDENCE-005-R1")
-        self.assertEqual(batch.collector_release_id, "PPI-PUBLIC-COLLECTOR-005-R1")
+        self.assertEqual(batch.public_contract_id, "PPI-R11-PUBLIC-ACQUISITION-005-R2")
+        self.assertEqual(batch.private_contract_id, "PPI-R11-BATCH-EVIDENCE-005-R2")
+        self.assertEqual(batch.collector_release_id, "PPI-PUBLIC-COLLECTOR-005-R2")
         self.assertEqual(batch.confirmation, "COLLECT-R11-BATCH-5")
         self.assertIsNotNone(batch.request_id_pattern.fullmatch("r11-batch5-0123abcd"))
         self.assertIsNone(batch.request_id_pattern.fullmatch("r11-batch4-0123abcd"))
-        self.assertEqual(batch.contract["workflow_path"], ".github/workflows/collect-r11-public-evidence-batch.yml")
+        self.assertEqual(batch.contract["workflow_path"], ".github/workflows/collect-r11-public-evidence.yml")
 
     def test_frozen_contract_pins_scope_and_licensing_bytes(self) -> None:
-        contract = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-005-R1.json").read_text())
+        contract = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-005-R2.json").read_text())
         self.assertEqual(contract["scope_sha256"], hashlib.sha256((ROOT / "config/r11_batches/batch_005.json").read_bytes()).hexdigest())
         self.assertEqual(contract["licensing_sha256"], hashlib.sha256((ROOT / "config/r11_batches/licensing_batch_005.json").read_bytes()).hexdigest())
         self.assertEqual(contract["private_recognition_record_windows_hours"], {"primary": 168, "fallback": 720})
@@ -127,7 +127,7 @@ class BatchDefinitionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             copy_definitions(root)
-            path = root / "contracts/PPI-R11-PUBLIC-ACQUISITION-005-R1.json"
+            path = root / "contracts/PPI-R11-PUBLIC-ACQUISITION-005-R2.json"
             contract = json.loads(path.read_text())
             contract["status"] = "draft"
             path.write_text(json.dumps(contract))
@@ -176,7 +176,7 @@ class CollectionTests(unittest.TestCase):
             self.assertEqual(receipt["provider_request_count"], 81)
             self.assertEqual(receipt["massive_request_count"], 20)
             self.assertEqual(receipt["batch_sequence"], 5)
-            self.assertEqual(receipt["contract_id"], "PPI-R11-PUBLIC-ACQUISITION-005-R1")
+            self.assertEqual(receipt["contract_id"], "PPI-R11-PUBLIC-ACQUISITION-005-R2")
             self.assertEqual(receipt["workflow_path"], r11_batch.WORKFLOW_PATH)
             self.assertEqual(len(providers.calls), 81)
             self.assertEqual(providers.calls[0], ("marketdata", "/v1/stocks/candles/D/QQQ/"))
@@ -312,7 +312,7 @@ class HelperTests(unittest.TestCase):
             yfx_batch.main(["--entity", "ADI"])
 
     def test_generic_workflow_shape(self) -> None:
-        text = (ROOT / ".github/workflows/collect-r11-public-evidence-batch.yml").read_text()
+        text = (ROOT / ".github/workflows/collect-r11-public-evidence.yml").read_text()
         self.assertIn("    environment: r11-public-acquisition-protected", text)
         self.assertIn('python src/r11_batch.py --batch "$BATCH" --confirmation "$CONFIRMATION" --request-id "$REQUEST_ID"', text)
         self.assertLess(text.index("Validate frozen batch definition"), text.index("Verify protected environment"))
@@ -322,7 +322,26 @@ class HelperTests(unittest.TestCase):
         self.assertNotIn("contents: write", text)
         self.assertNotIn("batch4.py", text.replace("publish_private_handoff_batch4.py", ""))
         worker = (ROOT / "deployment-protection/r11-worker/worker.mjs").read_text()
-        self.assertIn('".github/workflows/collect-r11-public-evidence-batch.yml"', worker)
+        self.assertIn('".github/workflows/collect-r11-public-evidence.yml"', worker)
+        self.assertFalse((ROOT / ".github/workflows/collect-r11-public-evidence-batch.yml").exists())
+        archived = (ROOT / "archive/workflows/collect-r11-public-evidence-batch3.yml").read_text()
+        self.assertIn("src/run_resumable_r2.py", archived)
+        self.assertNotIn("src/run_resumable_r2.py", text)
+
+    def test_r2_supersedes_r1_with_only_workflow_path_and_ids_changed(self) -> None:
+        r1 = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-005-R1.json").read_text())
+        r2 = json.loads((ROOT / "contracts/PPI-R11-PUBLIC-ACQUISITION-005-R2.json").read_text())
+        self.assertEqual(r2["supersedes"], r1["contract_id"])
+        changed = {k for k in set(r1) | set(r2) if r1.get(k) != r2.get(k)}
+        self.assertEqual(changed, {"contract_id", "supersedes", "revision_reason", "private_contract_id", "collector_release_id",
+                                   "collector_release_contract_path", "workflow_path", "scope_sha256", "licensing_sha256"})
+        c1 = json.loads((ROOT / "contracts/PPI-PUBLIC-COLLECTOR-005-R1.json").read_text())
+        c2 = json.loads((ROOT / "contracts/PPI-PUBLIC-COLLECTOR-005-R2.json").read_text())
+        self.assertEqual({k for k in set(c1) | set(c2) if c1.get(k) != c2.get(k)}, {"contract_id", "supersedes", "public_contract_id", "source_binding"})
+        b1, b2 = dict(c1["source_binding"]), dict(c2["source_binding"])
+        self.assertEqual(b2.pop("workflow_path"), ".github/workflows/collect-r11-public-evidence.yml")
+        b1.pop("workflow_path")
+        self.assertEqual(b1, b2)
 
 
 if __name__ == "__main__":
